@@ -4,8 +4,8 @@
 name: Jupyter Book (via myst) GitHub Pages Deploy
 on:
   push:
-    # Runs on pushes targeting the default branch or the redirect-test branch
-    branches: [main, jez/redirect]
+    # Runs on pushes targeting the default branch
+    branches: [main]
   pull_request:
     branches: [main]
 env:
@@ -16,56 +16,57 @@ env:
   # SiteURL sets the full canonical domain for sitemap generation
   SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
 
-# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
   contents: read
-  pages: write
-  id-token: write
 # Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
-# However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
+# However, do NOT cancel in-progress runs on main as we want to allow these production deployments to complete.
 concurrency:
-  group: 'pages'
-  cancel-in-progress: false
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: false
       - name: Setup Pages
-        uses: actions/configure-pages@v3
-      - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/configure-pages@v6
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+      - name: Set up Node.js (required by Jupyter Book)
+        uses: actions/setup-node@v7
         with:
-          python-version: '3.11'
-      - name: Install Python dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install pyyaml
+          node-version: 24.x
+      - name: Install locked dependencies
+        run: uv sync --locked
       - name: Run sync_notebooks to populate methods/
-        run: python scripts/sync_notebooks.py --execute
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 18.x
-      - name: Install Jupyter Book (via myst)
-        run: npm install -g jupyter-book
+        run: uv run --locked python scripts/sync_notebooks.py --execute
       - name: Build HTML Assets
-        run: jupyter-book build --html
+        run: uv run --locked jupyter-book build --html
+      - name: Verify site was exported (a failed export can still exit 0)
+        run: test -f ./_build/html/index.html
       - name: Add legacy redirects
-        run: python scripts/add_redirects.py ./_build/html
+        run: uv run --locked python scripts/add_redirects.py ./_build/html
       - name: Verify legacy redirects
         run: |
           test -f ./_build/html/intro.html
           grep -q "/data-science-toolbox/" ./_build/html/intro.html
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: './_build/html'
 
   deploy:
     if: github.ref == 'refs/heads/main'
     needs: build
+    # Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -73,4 +74,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
