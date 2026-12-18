@@ -60,7 +60,7 @@ project:
 
 site:
   url: https://nerc-ceh.github.io/data-science-toolbox
-  template: book-theme
+  template: https://github.com/jupyter-book/myst-theme/releases/download/myst-to-react%402.1.1/book-theme.zip
   options:
     favicon: images/EDST-logo/PNG/For-dark-themes/EDST-logo-col-for-dark-theme.png
     logo: images/EDST-logo/SVG/For-light-themes/EDST-logo-full-col-blk+NCUK-Horiz.svg
